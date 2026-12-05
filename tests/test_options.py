@@ -1180,6 +1180,36 @@ def test_missing_envvar(runner):
     assert "Error: Missing option '--foo'." in result.output
 
 
+def test_missing_auto_envvar_shown_in_error(runner):
+    """With ``show_envvar``, the error hint names the variable derived from
+    ``auto_envvar_prefix``, as the help page does.
+    """
+
+    @click.command(context_settings={"auto_envvar_prefix": "MYAPP"})
+    @click.option("--port", type=int, required=True, show_envvar=True)
+    def cli(port):
+        pass
+
+    result = runner.invoke(cli)
+    assert result.exit_code == 2
+    assert "Error: Missing option '--port' (env var: 'MYAPP_PORT')." in result.output
+
+    result = runner.invoke(cli, ["--port", "x"])
+    assert result.exit_code == 2
+    assert "Invalid value for '--port' (env var: 'MYAPP_PORT')" in result.output
+
+
+def test_auto_envvar_not_shown_in_error_when_disabled(runner):
+    @click.command(context_settings={"auto_envvar_prefix": "MYAPP"})
+    @click.option("--a", required=True, show_envvar=True, allow_from_autoenv=False)
+    @click.option("--b", required=True)
+    def cli(a, b):
+        pass
+
+    assert "(env var" not in runner.invoke(cli, ["--b", "1"]).output
+    assert "(env var" not in runner.invoke(cli, ["--a", "1"]).output
+
+
 @pytest.mark.parametrize(
     ("envvar", "expected"),
     [
